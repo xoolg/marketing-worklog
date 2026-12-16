@@ -125,6 +125,9 @@
 
   .foot{margin-top:26px;color:var(--muted);font-size:12.5px;text-align:center}
 
+  /* read-only view mode: hide the editing workspace */
+  body.readonly .layout,body.readonly .header-actions,body.readonly .foot{display:none}
+
 
 
   @media (max-width:900px){
@@ -148,6 +151,7 @@
       <input type="file" id="fileImport" accept=".csv,text/csv,text/plain" style="display:none">
       <button id="btnExport">Export CSV</button>
       <button id="btnClear" class="danger">Clear all</button>
+      <button id="btnView" class="small">View mode</button>
     </div>
   </header>
 
@@ -656,6 +660,21 @@
 
   // ---- email archive numbers (2019–2026) ----
   var ARCH = { year: 522, q90: Math.round(522/4), peak: 573, total: 2441 };
+
+  // ---- read-only view mode ----
+  // The public page is view-only. You unlock editing on your own browser once,
+  // by opening the page with ?edit=1 (the flag is stored only in your browser).
+  var readOnly = true;
+  try{
+    if(location.search.indexOf("edit=1") > -1) localStorage.setItem("worklog.editor","1");
+    readOnly = localStorage.getItem("worklog.editor") !== "1";
+  }catch(e){}
+  document.body.classList.toggle("readonly", readOnly);
+
+  $("btnView").addEventListener("click", function(){
+    try{ localStorage.removeItem("worklog.editor"); }catch(e){}
+    document.body.classList.add("readonly");
+  });
 
   // init
   load();
