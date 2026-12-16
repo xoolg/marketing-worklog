@@ -128,6 +128,13 @@
   /* read-only view mode: hide the editing workspace */
   body.readonly .layout,body.readonly .header-actions,body.readonly .foot{display:none}
 
+  /* project box */
+  .proj{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap;margin-bottom:16px}
+  .proj h2{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:4px}
+  .proj p{color:var(--muted);font-size:13.5px;max-width:70ch}
+  .proj a{background:var(--accent);border:1px solid var(--accent);color:#fff;border-radius:9px;padding:9px 14px;font-size:13.5px;font-weight:500;text-decoration:none;white-space:nowrap}
+  .proj a:hover{background:var(--accent-soft)}
+
 
 
   @media (max-width:900px){
@@ -160,6 +167,14 @@
     <div class="card stat"><div class="num" id="st-90">0</div><div class="lbl">Last 90 days · ¼ of 2026</div></div>
     <div class="card stat"><div class="num" id="st-peak">0</div><div class="lbl">Peak year (2025)</div></div>
     <div class="card stat"><div class="num" id="st-all">0</div><div class="lbl">All-time total (2019–2026)</div></div>
+  </section>
+
+  <section class="card proj">
+    <div class="proj-txt">
+      <h2>Statly — a tool I built</h2>
+      <p>Local analytics dashboard for GA4, YouTube, TikTok and Libsyn: one overview with Czech-language reports and a Business Review CSV export, plus LinkedIn and Facebook pages. Runs on Windows 11 and macOS, fully local.</p>
+    </div>
+    <a href="https://statly-demo.captivatingbaron2.chatgpt.site/" target="_blank" rel="noopener">Open live demo</a>
   </section>
 
   <section class="card summary">
