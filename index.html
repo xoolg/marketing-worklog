@@ -142,6 +142,8 @@
       <p class="tagline">Log what you make. Let the numbers do the talking.</p>
     </div>
     <div class="header-actions">
+      <button id="btnImport">Import CSV</button>
+      <input type="file" id="fileImport" accept=".csv,text/csv,text/plain" style="display:none">
       <button id="btnExport">Export CSV</button>
       <button id="btnClear" class="danger">Clear all</button>
     </div>
@@ -259,7 +261,7 @@
     </section>
   </div>
 
-  <p class="foot">Everything is stored only in this browser (localStorage). Use “Export CSV” to keep a backup.</p>
+  <p class="foot">Everything is stored only in this browser (localStorage). Use “Export CSV” to keep a backup, and “Import CSV” to move your log to another device.</p>
 </div>
 
 <script>
@@ -551,6 +553,68 @@
     a.download = "worklog-export.csv";
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // import CSV
+  function parseCSV(text){
+    var rows=[], row=[], field="", inQ=false, i=0;
+    while(i<text.length){
+      var c=text[i];
+      if(inQ){
+        if(c==='"'){
+          if(text[i+1]==='"'){ field+='"'; i+=2; continue; }
+          inQ=false; i++; continue;
+        }
+        field+=c; i++; continue;
+      }
+      if(c==='"'){ inQ=true; i++; continue; }
+      if(c===','){ row.push(field); field=""; i++; continue; }
+      if(c==='\r'){ i++; continue; }
+      if(c==='\n'){ row.push(field); rows.push(row); row=[]; field=""; i++; continue; }
+      field+=c; i++;
+    }
+    if(field!=="" || row.length){ row.push(field); rows.push(row); }
+    return rows;
+  }
+
+  $("btnImport").addEventListener("click", function(){ $("fileImport").click(); });
+  $("fileImport").addEventListener("change", function(){
+    var f = this.files && this.files[0];
+    this.value = "";
+    if(!f) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var rows = parseCSV(String(reader.result));
+      var seen = {};
+      entries.forEach(function(e){ seen[e.title + "|" + e.date] = 1; });
+      var imported = 0, skipped = 0;
+      for(var i=0;i<rows.length;i++){
+        var r = rows[i];
+        if(!r || !r.length) continue;
+        var title = (r[0]||"").trim();
+        if(!title || title.toLowerCase() === "title") continue;
+        var date = (r[2]||"").trim();
+        if(!/^\d{4}-\d{2}-\d{2}$/.test(date)) date = todayISO();
+        var key = title + "|" + date;
+        if(seen[key]){ skipped++; continue; }
+        entries.push({
+          id: uid(),
+          title: title,
+          category: (r[1]||"").trim() || "Other",
+          date: date,
+          channel: (r[3]||"").trim() || "Internal",
+          status: (r[4]||"").trim() || "Draft",
+          campaign: (r[5]||"").trim().toLowerCase() === "yes",
+          notes: (r[6]||"").trim()
+        });
+        seen[key] = 1; imported++;
+      }
+      save(); renderAll();
+      var b = $("btnImport");
+      b.textContent = imported ? ("Imported " + imported + (skipped ? " (" + skipped + " skipped)" : "")) : "Nothing imported";
+      setTimeout(function(){ b.textContent = "Import CSV"; }, 3000);
+    };
+    reader.readAsText(f);
   });
 
   // copy summary
