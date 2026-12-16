@@ -1,0 +1,607 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Marketing Worklog</title>
+<style>
+  :root{
+    --bg:#faf9f7;
+    --surface:#ffffff;
+    --ink:#191817;
+    --muted:#57534e;
+    --line:#e7e4de;
+    --accent:#9a3412;
+    --accent-soft:#c2410c;
+    --green:#15803d;
+    --amber:#b45309;
+    --blue:#1d4ed8;
+    --sans:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+    --serif:'Instrument Serif',Georgia,serif;
+    --display:'Playfair Display',Georgia,serif;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{
+    background:var(--bg);color:var(--ink);
+    font-family:var(--sans);font-size:15px;line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  .wrap{max-width:1180px;margin:0 auto;padding:28px 20px 60px}
+
+  header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px}
+  header h1{font-family:var(--display);font-size:34px;font-weight:600;letter-spacing:-.02em}
+  header .tagline{color:var(--muted);font-size:14px;margin-top:2px}
+  .header-actions{display:flex;gap:8px}
+
+  .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
+
+  /* stat cards */
+  .stats{display:grid;grid-template-columns:repeat(5,1fr);gap:12px;margin-bottom:16px}
+  .stat{padding:16px}
+  .stat .num{font-family:var(--display);font-size:30px;font-weight:600;line-height:1.1}
+  .stat .lbl{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .stat.hl .num{color:var(--accent)}
+
+  /* summary panel */
+  .summary{margin-bottom:20px}
+  .summary h2{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:8px}
+  .summary p{color:var(--ink);font-size:14.5px;max-width:70ch}
+  .summary .row{display:flex;align-items:center;gap:10px;margin-top:12px;flex-wrap:wrap}
+  .hint{color:var(--muted);font-size:12.5px}
+
+  /* buttons */
+  button{
+    font-family:var(--sans);font-size:13.5px;font-weight:500;cursor:pointer;
+    border:1px solid var(--line);background:var(--surface);color:var(--ink);
+    border-radius:9px;padding:8px 14px;transition:background .15s,border-color .15s;
+  }
+  button:hover{background:#f3f1ec}
+  button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+  button.primary:hover{background:var(--accent-soft)}
+  button.danger{color:#b91c1c}
+  button.danger:hover{background:#fef2f2;border-color:#fecaca}
+  button.small{padding:5px 10px;font-size:12.5px}
+  button:focus-visible{outline:2px solid var(--accent-soft);outline-offset:2px}
+
+  /* layout */
+  .layout{display:grid;grid-template-columns:340px 1fr;gap:16px;align-items:start}
+  .side{position:sticky;top:20px}
+
+  /* form */
+  .form h2{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:14px}
+  .field{margin-bottom:12px}
+  .field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
+  input[type=text],input[type=date],select,textarea{
+    width:100%;font-family:var(--sans);font-size:14px;color:var(--ink);
+    background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 11px;
+  }
+  textarea{resize:vertical;min-height:70px}
+  input:focus,select:focus,textarea:focus{outline:2px solid var(--accent-soft);outline-offset:1px;border-color:var(--accent-soft)}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .check{display:flex;align-items:center;gap:10px;font-size:13.5px;margin:4px 0 14px;cursor:pointer;padding:6px 0}
+  .check input{width:18px;height:18px;accent-color:var(--accent);cursor:pointer}
+  .form-actions{display:flex;gap:8px}
+
+  /* filters */
+  .filters{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:14px;align-items:center}
+  .filters input[type=text]{flex:1;min-width:160px}
+  .filters select{width:auto}
+  .count{color:var(--muted);font-size:12.5px;margin-left:auto}
+
+  /* entry list */
+  .entry{border:1px solid var(--line);border-radius:12px;padding:13px 15px;margin-bottom:10px;background:var(--surface)}
+  .entry .top{display:flex;justify-content:space-between;gap:10px;align-items:flex-start}
+  .entry .title{font-weight:600;font-size:14.5px}
+  .entry .date{color:var(--muted);font-size:12.5px;white-space:nowrap}
+  .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+  .chip{font-size:11.5px;font-weight:600;padding:3px 9px;border-radius:999px;border:1px solid var(--line);color:var(--muted);background:#faf9f7}
+  .chip.campaign{background:#fff7ed;border-color:#fdba74;color:var(--accent)}
+  .chip.s-draft{background:#f5f5f4;color:var(--muted)}
+  .chip.s-review{background:#fffbeb;border-color:#fcd34d;color:var(--amber)}
+  .chip.s-approved{background:#eff6ff;border-color:#bfdbfe;color:var(--blue)}
+  .chip.s-published{background:#f0fdf4;border-color:#bbf7d0;color:var(--green)}
+  .entry .notes{color:var(--muted);font-size:13px;margin-top:8px}
+  .entry .actions{display:flex;gap:6px;margin-top:10px}
+
+  .empty{text-align:center;padding:40px 20px;color:var(--muted)}
+  .empty h3{font-family:var(--display);font-size:20px;color:var(--ink);margin-bottom:6px}
+
+  /* charts */
+  .charts{margin-top:16px;display:grid;grid-template-columns:1fr 1fr;gap:16px}
+  .chart h3{font-family:var(--display);font-size:17px;font-weight:600;margin-bottom:12px}
+  .bar-row{display:grid;grid-template-columns:130px 1fr 34px;align-items:center;gap:8px;margin-bottom:8px;font-size:12.5px}
+  .bar-row .name{color:var(--muted);text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bar-track{background:#f1efea;border-radius:6px;height:16px;overflow:hidden}
+  .bar-fill{height:100%;background:var(--accent);border-radius:6px;min-width:2px}
+  .bar-row .val{font-weight:600}
+  .months{display:flex;align-items:flex-end;gap:6px;height:130px;padding-top:6px}
+  .month{flex:1;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;gap:4px;height:100%}
+  .month .bar{width:100%;background:var(--accent);border-radius:4px 4px 0 0;min-height:2px}
+  .month .m-lbl{font-size:10.5px;color:var(--muted)}
+  .pipeline{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+  .pipe{border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+  .pipe .n{font-family:var(--display);font-size:22px;font-weight:600}
+  .pipe .l{font-size:11.5px;color:var(--muted);margin-top:2px}
+
+  .foot{margin-top:26px;color:var(--muted);font-size:12.5px;text-align:center}
+
+  @media (max-width:900px){
+    .layout{grid-template-columns:1fr}
+    .side{position:static}
+    .stats{grid-template-columns:repeat(2,1fr)}
+    .charts{grid-template-columns:1fr}
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header>
+    <div>
+      <h1>Marketing Worklog</h1>
+      <p class="tagline">Log what you make. Let the numbers do the talking.</p>
+    </div>
+    <div class="header-actions">
+      <button id="btnExport">Export CSV</button>
+      <button id="btnClear" class="danger">Clear all</button>
+    </div>
+  </header>
+
+  <section class="stats" id="stats">
+    <div class="card stat hl"><div class="num" id="st-year">0</div><div class="lbl">Materials this year</div></div>
+    <div class="card stat"><div class="num" id="st-90">0</div><div class="lbl">Last 90 days</div></div>
+    <div class="card stat"><div class="num" id="st-pub">0</div><div class="lbl">Published (all time)</div></div>
+    <div class="card stat"><div class="num" id="st-camp">0</div><div class="lbl">Campaigns</div></div>
+    <div class="card stat"><div class="num" id="st-all">0</div><div class="lbl">All-time total</div></div>
+  </section>
+
+  <section class="card summary">
+    <h2>Your numbers, ready to use</h2>
+    <p id="summaryText">Add your first entry below — this summary builds itself from your data.</p>
+    <div class="row">
+      <button id="btnCopy" class="primary">Copy summary</button>
+      <span class="hint">Paste this into a performance review or your CV.</span>
+    </div>
+  </section>
+
+  <div class="layout">
+    <aside class="side">
+      <form class="card form" id="entryForm">
+        <h2 id="formTitle">Add an entry</h2>
+        <div class="field">
+          <label for="f-title">What did you make or run?</label>
+          <input type="text" id="f-title" placeholder="e.g. Client one-pager — gold savings plan" required>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="f-category">Type</label>
+            <select id="f-category">
+              <option>Client materials</option>
+              <option>Campaign</option>
+              <option>Email / newsletter</option>
+              <option>Social</option>
+              <option>Event</option>
+              <option>Graphics</option>
+              <option>Report / analysis</option>
+              <option>Other</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-date">Date</label>
+            <input type="date" id="f-date" required>
+          </div>
+        </div>
+        <div class="two">
+          <div class="field">
+            <label for="f-channel">Channel</label>
+            <select id="f-channel">
+              <option>Email</option>
+              <option>Website</option>
+              <option>Social</option>
+              <option>Print</option>
+              <option>Event</option>
+              <option>Internal</option>
+            </select>
+          </div>
+          <div class="field">
+            <label for="f-status">Status</label>
+            <select id="f-status">
+              <option>Draft</option>
+              <option>In review</option>
+              <option>Approved</option>
+              <option>Published</option>
+            </select>
+          </div>
+        </div>
+        <label class="check"><input type="checkbox" id="f-campaign"> Part of a campaign</label>
+        <div class="field">
+          <label for="f-notes">Notes (optional)</label>
+          <textarea id="f-notes" placeholder="Audience, result, anything worth remembering"></textarea>
+        </div>
+        <div class="form-actions">
+          <button type="submit" class="primary" id="btnSave">Add entry</button>
+          <button type="button" id="btnCancel" style="display:none">Cancel</button>
+        </div>
+      </form>
+    </aside>
+
+    <section>
+      <div class="filters">
+        <input type="text" id="flt-search" placeholder="Search title or notes…">
+        <select id="flt-status">
+          <option value="">All statuses</option>
+          <option>Draft</option><option>In review</option><option>Approved</option><option>Published</option>
+        </select>
+        <select id="flt-category"><option value="">All types</option></select>
+        <select id="flt-year"><option value="">All years</option></select>
+        <span class="count" id="flt-count"></span>
+      </div>
+      <div id="list"></div>
+
+      <div class="charts">
+        <div class="card chart">
+          <h3>By type</h3>
+          <div id="chart-category"></div>
+        </div>
+        <div class="card chart">
+          <h3>By channel</h3>
+          <div id="chart-channel"></div>
+        </div>
+        <div class="card chart">
+          <h3>Last 12 months</h3>
+          <div class="months" id="chart-months"></div>
+        </div>
+        <div class="card chart">
+          <h3>Pipeline</h3>
+          <div class="pipeline" id="chart-status"></div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <p class="foot">Everything is stored only in this browser (localStorage). Use “Export CSV” to keep a backup.</p>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var KEY = "worklog.entries.v1";
+  var entries = [];
+  var editingId = null;
+  var clearArmed = false;
+
+  function load(){
+    try{ entries = JSON.parse(localStorage.getItem(KEY)) || []; }
+    catch(e){ entries = []; }
+  }
+  function save(){
+    try{ localStorage.setItem(KEY, JSON.stringify(entries)); }catch(e){}
+  }
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c];
+    });
+  }
+  function todayISO(){
+    var d = new Date();
+    return d.getFullYear() + "-" + String(d.getMonth()+1).padStart(2,"0") + "-" + String(d.getDate()).padStart(2,"0");
+  }
+  function uid(){ return Date.now().toString(36) + Math.random().toString(36).slice(2,7); }
+
+  // ---- elements ----
+  var $ = function(id){ return document.getElementById(id); };
+  var form = $("entryForm"), list = $("list");
+
+  // ---- render ----
+  function renderStats(){
+    var now = new Date();
+    var year = now.getFullYear();
+    var cut90 = new Date(now.getTime() - 90*864e5);
+    var y=0, d90=0, pub=0, camp=0;
+    entries.forEach(function(e){
+      var dt = new Date(e.date + "T00:00:00");
+      if(dt.getFullYear() === year) y++;
+      if(dt >= cut90) d90++;
+      if(e.status === "Published") pub++;
+      if(e.campaign) camp++;
+    });
+    $("st-year").textContent = y;
+    $("st-90").textContent = d90;
+    $("st-pub").textContent = pub;
+    $("st-camp").textContent = camp;
+    $("st-all").textContent = entries.length;
+  }
+
+  function renderSummary(){
+    var el = $("summaryText");
+    if(!entries.length){
+      el.textContent = "Add your first entry below — this summary builds itself from your data.";
+      return;
+    }
+    var years = entries.map(function(e){ return e.date.slice(0,4); });
+    var minY = Math.min.apply(null, years), maxY = Math.max.apply(null, years);
+    var span = minY === maxY ? String(maxY) : minY + "–" + maxY;
+    var cats = {}, chans = {};
+    entries.forEach(function(e){ cats[e.category]=1; chans[e.channel]=1; });
+    var catNames = Object.keys(cats), chanNames = Object.keys(chans);
+    var now = new Date();
+    var thisYear = entries.filter(function(e){ return e.date.slice(0,4) === String(now.getFullYear()); }).length;
+    var camps = entries.filter(function(e){ return e.campaign; }).length;
+    var pub = entries.filter(function(e){ return e.status === "Published"; }).length;
+    var txt = "Across " + span + " I produced " + entries.length + " marketing materials in finance marketing, " +
+      "spanning " + catNames.length + " types (" + catNames.slice(0,3).join(", ") + (catNames.length>3?" …":"") + ") " +
+      "and " + chanNames.length + " channels. In " + now.getFullYear() + " alone: " + thisYear + " materials. " +
+      "I ran " + camps + " campaign" + (camps===1?"":"s") + " end-to-end and saw " + pub + " pieces through to publication.";
+    el.textContent = txt;
+  }
+
+  function statusClass(s){
+    return "s-" + s.toLowerCase().replace(/\s+/g,"");
+  }
+
+  function renderList(){
+    var q = $("flt-search").value.trim().toLowerCase();
+    var fs = $("flt-status").value, fc = $("flt-category").value, fy = $("flt-year").value;
+    var rows = entries.filter(function(e){
+      if(q && (e.title + " " + (e.notes||"")).toLowerCase().indexOf(q) === -1) return false;
+      if(fs && e.status !== fs) return false;
+      if(fc && e.category !== fc) return false;
+      if(fy && e.date.slice(0,4) !== fy) return false;
+      return true;
+    }).sort(function(a,b){ return b.date.localeCompare(a.date); });
+
+    $("flt-count").textContent = rows.length + " of " + entries.length + " shown";
+
+    if(!entries.length){
+      list.innerHTML =
+        '<div class="card empty"><h3>Nothing logged yet</h3>' +
+        '<p>Add your first entry on the left, or load a few examples to see how it works.</p>' +
+        '<p style="margin-top:12px"><button id="btnExamples" class="primary">Load example entries</button></p></div>';
+      var be = $("btnExamples");
+      if(be) be.addEventListener("click", loadExamples);
+      return;
+    }
+    if(!rows.length){
+      list.innerHTML = '<div class="card empty"><p>No entries match these filters.</p></div>';
+      return;
+    }
+
+    list.innerHTML = rows.map(function(e){
+      return '<div class="entry">' +
+        '<div class="top"><div class="title">' + esc(e.title) + '</div>' +
+        '<div class="date">' + esc(e.date) + '</div></div>' +
+        '<div class="chips">' +
+          '<span class="chip">' + esc(e.category) + '</span>' +
+          '<span class="chip">' + esc(e.channel) + '</span>' +
+          '<span class="chip ' + statusClass(e.status) + '">' + esc(e.status) + '</span>' +
+          (e.campaign ? '<span class="chip campaign">Campaign</span>' : '') +
+        '</div>' +
+        (e.notes ? '<div class="notes">' + esc(e.notes) + '</div>' : '') +
+        '<div class="actions">' +
+          '<button class="small" data-edit="' + e.id + '">Edit</button>' +
+          '<button class="small danger" data-del="' + e.id + '">Delete</button>' +
+        '</div>' +
+      '</div>';
+    }).join("");
+  }
+
+  function renderCharts(){
+    // category + channel bars
+    function bars(container, key){
+      var counts = {};
+      entries.forEach(function(e){ counts[e[key]] = (counts[e[key]]||0)+1; });
+      var names = Object.keys(counts).sort(function(a,b){ return counts[b]-counts[a]; });
+      var max = names.length ? counts[names[0]] : 1;
+      var html = names.map(function(n){
+        var w = Math.round(counts[n]/max*100);
+        return '<div class="bar-row"><div class="name" title="' + esc(n) + '">' + esc(n) + '</div>' +
+          '<div class="bar-track"><div class="bar-fill" style="width:' + w + '%"></div></div>' +
+          '<div class="val">' + counts[n] + '</div></div>';
+      }).join("");
+      container.innerHTML = html || '<p class="hint">No data yet.</p>';
+    }
+    bars($("chart-category"), "category");
+    bars($("chart-channel"), "channel");
+
+    // months (last 12)
+    var now = new Date();
+    var months = [];
+    for(var i=11;i>=0;i--){
+      var d = new Date(now.getFullYear(), now.getMonth()-i, 1);
+      months.push({ y:d.getFullYear(), m:d.getMonth(), label:d.toLocaleString("en",{month:"short"}), count:0 });
+    }
+    entries.forEach(function(e){
+      var dt = new Date(e.date + "T00:00:00");
+      for(var j=0;j<months.length;j++){
+        if(months[j].y===dt.getFullYear() && months[j].m===dt.getMonth()){ months[j].count++; break; }
+      }
+    });
+    var maxM = Math.max.apply(null, months.map(function(m){return m.count;}));
+    $("chart-months").innerHTML = months.map(function(m){
+      var h = maxM ? Math.max(4, Math.round(m.count/maxM*110)) : 4;
+      return '<div class="month" title="' + m.label + " " + m.y + ": " + m.count + '">' +
+        '<div class="bar" style="height:' + h + 'px"></div>' +
+        '<div class="m-lbl">' + m.label + '</div></div>';
+    }).join("");
+
+    // pipeline
+    var st = ["Draft","In review","Approved","Published"];
+    var counts = {};
+    st.forEach(function(s){ counts[s]=0; });
+    entries.forEach(function(e){ if(counts[e.status]!==undefined) counts[e.status]++; });
+    $("chart-status").innerHTML = st.map(function(s){
+      return '<div class="pipe"><div class="n">' + counts[s] + '</div><div class="l">' + s + '</div></div>';
+    }).join("");
+  }
+
+  function renderFilterOptions(){
+    var cats = {}, years = {};
+    entries.forEach(function(e){ cats[e.category]=1; years[e.date.slice(0,4)]=1; });
+    var fc = $("flt-category"), fy = $("flt-year");
+    var curC = fc.value, curY = fy.value;
+    fc.innerHTML = '<option value="">All types</option>' + Object.keys(cats).sort().map(function(c){
+      return '<option' + (c===curC?" selected":"") + '>' + esc(c) + '</option>';
+    }).join("");
+    fy.innerHTML = '<option value="">All years</option>' + Object.keys(years).sort().reverse().map(function(y){
+      return '<option' + (y===curY?" selected":"") + '>' + esc(y) + '</option>';
+    }).join("");
+  }
+
+  function renderAll(){
+    renderStats(); renderSummary(); renderFilterOptions(); renderList(); renderCharts();
+  }
+
+  // ---- form ----
+  function resetForm(){
+    editingId = null;
+    form.reset();
+    $("f-date").value = todayISO();
+    $("formTitle").textContent = "Add an entry";
+    $("btnSave").textContent = "Add entry";
+    $("btnCancel").style.display = "none";
+  }
+
+  form.addEventListener("submit", function(ev){
+    ev.preventDefault();
+    var title = $("f-title").value.trim();
+    if(!title) return;
+    var item = {
+      id: editingId || uid(),
+      title: title,
+      category: $("f-category").value,
+      date: $("f-date").value || todayISO(),
+      channel: $("f-channel").value,
+      status: $("f-status").value,
+      campaign: $("f-campaign").checked,
+      notes: $("f-notes").value.trim()
+    };
+    if(editingId){
+      for(var i=0;i<entries.length;i++){ if(entries[i].id===editingId){ entries[i]=item; break; } }
+    } else {
+      entries.push(item);
+    }
+    save(); resetForm(); renderAll();
+  });
+
+  $("btnCancel").addEventListener("click", resetForm);
+
+  // edit / delete (two-click delete, no native dialogs)
+  list.addEventListener("click", function(ev){
+    var t = ev.target;
+    var editId = t.getAttribute("data-edit");
+    var delId = t.getAttribute("data-del");
+    if(editId){
+      var e = null;
+      for(var i=0;i<entries.length;i++){ if(entries[i].id===editId){ e=entries[i]; break; } }
+      if(!e) return;
+      editingId = e.id;
+      $("f-title").value = e.title;
+      $("f-category").value = e.category;
+      $("f-date").value = e.date;
+      $("f-channel").value = e.channel;
+      $("f-status").value = e.status;
+      $("f-campaign").checked = !!e.campaign;
+      $("f-notes").value = e.notes || "";
+      $("formTitle").textContent = "Edit entry";
+      $("btnSave").textContent = "Save changes";
+      $("btnCancel").style.display = "inline-block";
+      $("f-title").focus();
+    }
+    if(delId){
+      if(t.getAttribute("data-armed") === "1"){
+        entries = entries.filter(function(e){ return e.id !== delId; });
+        save(); renderAll();
+        if(editingId === delId) resetForm();
+      } else {
+        t.setAttribute("data-armed","1");
+        t.textContent = "Confirm?";
+        setTimeout(function(){
+          if(t.isConnected && t.getAttribute("data-armed")==="1"){
+            t.removeAttribute("data-armed"); t.textContent = "Delete";
+          }
+        }, 10000);
+      }
+    }
+  });
+
+  // clear all (two-click)
+  $("btnClear").addEventListener("click", function(){
+    var b = $("btnClear");
+    if(clearArmed){
+      entries = []; save(); resetForm(); renderAll();
+      clearArmed = false; b.textContent = "Clear all";
+    } else {
+      clearArmed = true; b.textContent = "Click again to confirm";
+      setTimeout(function(){ clearArmed=false; b.textContent="Clear all"; }, 10000);
+    }
+  });
+
+  // export CSV
+  $("btnExport").addEventListener("click", function(){
+    if(!entries.length) return;
+    var head = "Title,Type,Date,Channel,Status,Campaign,Notes";
+    var lines = entries.map(function(e){
+      function q(s){ s = String(s==null?"":s); return '"' + s.replace(/"/g,'""') + '"'; }
+      return [q(e.title),q(e.category),q(e.date),q(e.channel),q(e.status),e.campaign?"yes":"no",q(e.notes)].join(",");
+    });
+    var csv = head + "\n" + lines.join("\n");
+    var blob = new Blob([csv], {type:"text/csv"});
+    var a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "worklog-export.csv";
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(function(){ URL.revokeObjectURL(a.href); }, 1000);
+  });
+
+  // copy summary
+  $("btnCopy").addEventListener("click", function(){
+    var txt = $("summaryText").textContent;
+    var btn = $("btnCopy");
+    function done(){ btn.textContent = "Copied!"; setTimeout(function(){ btn.textContent="Copy summary"; }, 1500); }
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(txt).then(done, function(){ fallback(); });
+    } else { fallback(); }
+    function fallback(){
+      var ta = document.createElement("textarea");
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try{ document.execCommand("copy"); done(); }catch(e){}
+      ta.remove();
+    }
+  });
+
+  // examples
+  function loadExamples(){
+    var now = new Date();
+    function d(monthsAgo, day){
+      var dt = new Date(now.getFullYear(), now.getMonth()-monthsAgo, Math.min(day,28));
+      return dt.getFullYear() + "-" + String(dt.getMonth()+1).padStart(2,"0") + "-" + String(dt.getDate()).padStart(2,"0");
+    }
+    var ex = [
+      {title:"Client one-pager — gold savings plan", category:"Client materials", date:d(0,3), channel:"Print", status:"Published", campaign:false, notes:"For branch counters and client meetings."},
+      {title:"Monthly newsletter — market outlook", category:"Email / newsletter", date:d(0,5), channel:"Email", status:"Published", campaign:false, notes:"Sent to client list."},
+      {title:"Investment seminar invitation", category:"Event", date:d(1,12), channel:"Email", status:"Published", campaign:true, notes:"Spring seminar series."},
+      {title:"Social post — new bond offering", category:"Social", date:d(1,20), channel:"Social", status:"Published", campaign:false, notes:""},
+      {title:"Product sheet refresh — physical gold", category:"Graphics", date:d(2,8), channel:"Print", status:"Approved", campaign:false, notes:"Updated layout and disclaimer."},
+      {title:"Quarterly results deck", category:"Report / analysis", date:d(3,2), channel:"Internal", status:"Published", campaign:false, notes:"For management meeting."},
+      {title:"Client email — holiday opening hours", category:"Email / newsletter", date:d(4,15), channel:"Email", status:"Published", campaign:false, notes:""},
+      {title:"Campaign — autumn savings drive", category:"Campaign", date:d(5,10), channel:"Email", status:"Published", campaign:true, notes:"Email + print + social combo."},
+      {title:"Web banner — interest rates page", category:"Graphics", date:d(7,6), channel:"Website", status:"Published", campaign:false, notes:""}
+    ];
+    ex.forEach(function(e){ e.id = uid(); entries.push(e); });
+    save(); renderAll();
+  }
+
+  // filters
+  ["flt-search","flt-status","flt-category","flt-year"].forEach(function(id){
+    $(id).addEventListener("input", renderList);
+    $(id).addEventListener("change", renderList);
+  });
+
+  // init
+  load();
+  $("f-date").value = todayISO();
+  renderAll();
+})();
+</script>
+</body>
+</html>
