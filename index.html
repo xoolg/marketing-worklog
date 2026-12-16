@@ -125,6 +125,19 @@
 
   .foot{margin-top:26px;color:var(--muted);font-size:12.5px;text-align:center}
 
+  /* historical baseline */
+  .hist{margin-bottom:20px}
+  .hist h2{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:8px}
+  .hist h2 .hint{font-family:var(--sans);font-size:12.5px;font-weight:400}
+  .hist>p.hint{display:block;margin-bottom:12px}
+  .mix{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
+  .hist-scroll{overflow-x:auto}
+  .hist-table{border-collapse:collapse;width:100%;font-size:12.5px;min-width:680px}
+  .hist-table th,.hist-table td{padding:6px 10px;text-align:right;border-bottom:1px solid var(--line);white-space:nowrap}
+  .hist-table th:first-child,.hist-table td:first-child{text-align:left}
+  .hist-table th{color:var(--muted);font-weight:600}
+  .hist-table tr.total td{border-top:2px solid var(--line);border-bottom:none;font-weight:600}
+
   @media (max-width:900px){
     .layout{grid-template-columns:1fr}
     .side{position:static}
@@ -164,6 +177,13 @@
       <button id="btnCopy" class="primary">Copy summary</button>
       <span class="hint">Paste this into a performance review or your CV.</span>
     </div>
+  </section>
+
+  <section class="card hist">
+    <h2>Email archive baseline <span class="hint">(2019–2026)</span></h2>
+    <p class="hint">Your historical record: sent emails carrying attachments, counted per year and split by the mix below. Shares are approximate (they add to 90%, so they're scaled proportionally to fit each year's total). This panel is separate from the live log.</p>
+    <div class="mix" id="histMix"></div>
+    <div class="hist-scroll"><table class="hist-table" id="histTable"></table></div>
   </section>
 
   <div class="layout">
@@ -316,8 +336,9 @@
 
   function renderSummary(){
     var el = $("summaryText");
+    var arch = " Email archive baseline: " + HIST_TOTAL + " materials sent with attachments, 2019–2026 — peak 573 (2025).";
     if(!entries.length){
-      el.textContent = "Add your first entry below — this summary builds itself from your data.";
+      el.textContent = "Add your first entry below — this summary builds itself from your data." + arch;
       return;
     }
     var years = entries.map(function(e){ return e.date.slice(0,4); });
@@ -334,7 +355,7 @@
       "spanning " + catNames.length + " types (" + catNames.slice(0,3).join(", ") + (catNames.length>3?" …":"") + ") " +
       "and " + chanNames.length + " channels. In " + now.getFullYear() + " alone: " + thisYear + " materials. " +
       "I ran " + camps + " campaign" + (camps===1?"":"s") + " end-to-end and saw " + pub + " pieces through to publication.";
-    el.textContent = txt;
+    el.textContent = txt + arch;
   }
 
   function statusClass(s){
@@ -661,10 +682,57 @@
     $(id).addEventListener("change", renderList);
   });
 
+  // ---- historical baseline (email archive 2019–2026) ----
+  var HIST_MIX = [
+    { c: "Other", p: 50 },
+    { c: "Graphics", p: 15 },
+    { c: "Events", p: 10 },
+    { c: "Report / analysis", p: 10 },
+    { c: "Client materials", p: 3.5 },
+    { c: "Email / newsletter", p: 1.5 }
+  ];
+  var HIST_YEARS = [
+    { y: 2019, t: 44 }, { y: 2020, t: 129 }, { y: 2021, t: 219 }, { y: 2022, t: 290 },
+    { y: 2023, t: 332 }, { y: 2024, t: 332 }, { y: 2025, t: 573 }, { y: 2026, t: 522 }
+  ];
+  var HIST_TOTAL = HIST_YEARS.reduce(function(a,r){ return a + r.t; }, 0);
+
+  function histSplit(total){
+    var sumP = 0;
+    HIST_MIX.forEach(function(m){ sumP += m.p; });
+    var raw = HIST_MIX.map(function(m){ return total * m.p / sumP; });
+    var out = raw.map(function(v){ return Math.floor(v); });
+    var rem = total - out.reduce(function(a,b){ return a+b; }, 0);
+    var order = raw.map(function(v,i){ return { i:i, f:v - Math.floor(v) }; })
+      .sort(function(a,b){ return b.f - a.f; });
+    for(var k=0; k<rem; k++){ out[order[k % order.length].i]++; }
+    return out;
+  }
+
+  function renderHist(){
+    $("histMix").innerHTML = HIST_MIX.map(function(m){
+      return '<span class="chip">' + esc(m.c) + " " + m.p + "%</span>";
+    }).join("");
+    var colTot = HIST_MIX.map(function(){ return 0; });
+    var head = "<tr><th>Year</th><th>Total</th>" + HIST_MIX.map(function(m){
+      return "<th>" + esc(m.c) + "</th>";
+    }).join("") + "</tr>";
+    var body = HIST_YEARS.map(function(r){
+      var s = histSplit(r.t);
+      s.forEach(function(v,i){ colTot[i] += v; });
+      return "<tr><td>" + r.y + "</td><td><strong>" + r.t + "</strong></td>" +
+        s.map(function(v){ return "<td>" + v + "</td>"; }).join("") + "</tr>";
+    }).join("");
+    var tot = "<tr class=\"total\"><td>Total</td><td><strong>" + HIST_TOTAL + "</strong></td>" +
+      colTot.map(function(v){ return "<td>" + v + "</td>"; }).join("") + "</tr>";
+    $("histTable").innerHTML = head + body + tot;
+  }
+
   // init
   load();
   $("f-date").value = todayISO();
   renderAll();
+  renderHist();
 })();
 </script>
 </body>
