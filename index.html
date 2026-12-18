@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-spUkwR6wrojukjdYBEkkN8dXDMNhNoxaombySb2GvD8='; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-eE/WWIhFkbSbFhV7tmRdWtG/6f8GZglN8f+4T6gY17c='; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marketing Worklog</title>
 <style>
@@ -335,10 +335,10 @@
   var form = $("entryForm"), list = $("list");
 
   // ---- render ----
-  // Annual email archive from commit aaa3b57. Browser entries are additional.
+  // Annual archive from aaa3b57, plus 30 for 2025 and 450 for 2026. Browser entries are additional.
   var archive = {
     2019: 44, 2020: 129, 2021: 219, 2022: 290,
-    2023: 332, 2024: 332, 2025: 573, 2026: 522
+    2023: 332, 2024: 332, 2025: 603, 2026: 972
   };
   var archiveTotal = Object.values(archive).reduce(function(sum, n){ return sum + n; }, 0);
 
@@ -365,7 +365,7 @@
       if(age >= 0 && age < 90) recent++;
     });
 
-    // The old 90-day card estimated 131 archived items as of Dec 18.
+    // Keep the Dec 18 estimate. The additional annual archive counts have no exact dates.
     // Only keep the portion of that window still overlapping the last 90 days.
     var overlap = Math.max(0, 90 - Math.abs(today - dayNumber("2026-12-18")));
     var estimated = Math.round(131 * overlap / 90);
@@ -390,7 +390,7 @@
 
   function renderSummary(){
     var el = $("summaryText");
-    var arch = "My email archive contains " + archiveTotal.toLocaleString("en-US") + " materials sent with attachments from 2019 to 2026.";
+    var arch = "My archive contains " + archiveTotal.toLocaleString("en-US") + " marketing materials from 2019 to 2026.";
     if(!entries.length){
       el.textContent = arch;
       return;
