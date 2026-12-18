@@ -40,6 +40,7 @@
   .stat{padding:16px}
   .stat .num{font-family:var(--display);font-size:30px;font-weight:600;line-height:1.1}
   .stat .lbl{color:var(--muted);font-size:12.5px;margin-top:4px}
+  .stat .detail{color:var(--muted);font-size:12px;margin-top:6px}
   .stat.hl .num{color:var(--accent)}
 
   /* summary panel */
@@ -156,10 +157,10 @@
   </header>
 
   <section class="stats" id="stats">
-    <div class="card stat hl"><div class="num" id="st-year">0</div><div class="lbl">Materials this year</div></div>
-    <div class="card stat"><div class="num" id="st-90">0</div><div class="lbl">Last 90 days · ¼ of 2026</div></div>
-    <div class="card stat"><div class="num" id="st-peak">0</div><div class="lbl">Peak year (2025)</div></div>
-    <div class="card stat"><div class="num" id="st-all">0</div><div class="lbl">All-time total (2019–2026)</div></div>
+    <div class="card stat hl"><div class="num" id="st-year">0</div><div class="lbl">Materials this year</div><div class="detail" id="st-year-detail"></div></div>
+    <div class="card stat"><div class="num" id="st-90">0</div><div class="lbl" id="st-90-label">Last 90 days</div><div class="detail" id="st-90-detail"></div></div>
+    <div class="card stat"><div class="num" id="st-peak">0</div><div class="lbl" id="st-peak-label">Peak year</div><div class="detail" id="st-peak-detail"></div></div>
+    <div class="card stat"><div class="num" id="st-all">0</div><div class="lbl" id="st-all-label">All-time total</div><div class="detail" id="st-all-detail"></div></div>
   </section>
 
   <section class="card summary">
@@ -302,19 +303,56 @@
   var form = $("entryForm"), list = $("list");
 
   // ---- render ----
-  // stat boxes show the email archive numbers (2019–2026)
+  // Annual email archive from commit aaa3b57. Browser entries are additional.
+  var archive = {
+    2019: 44, 2020: 129, 2021: 219, 2022: 290,
+    2023: 332, 2024: 332, 2025: 573, 2026: 522
+  };
+  var archiveTotal = Object.values(archive).reduce(function(sum, n){ return sum + n; }, 0);
+
+  // Compare local calendar dates as whole days, independent of DST.
+  function dayNumber(iso){
+    return Date.parse(iso + "T00:00:00Z") / 86400000;
+  }
+
+  function showCount(id, logged, archived, estimated){
+    $(id).textContent = (logged + archived).toLocaleString("en-US");
+    $(id + "-detail").textContent = logged.toLocaleString("en-US") + " logged" +
+      (archived ? " + " + (estimated ? "≈" : "") + archived.toLocaleString("en-US") + " archived" : "");
+  }
+
+  var statsDate;
   function renderStats(){
-    $("st-year").textContent = ARCH.year;
-    $("st-90").textContent = ARCH.q90;
-    $("st-peak").textContent = ARCH.peak;
-    $("st-all").textContent = ARCH.total.toLocaleString("en-US");
+    statsDate = todayISO();
+    var year = statsDate.slice(0,4), today = dayNumber(statsDate);
+    var annual = Object.assign({}, archive), recent = 0;
+    entries.forEach(function(e){
+      var y = e.date.slice(0,4);
+      annual[y] = (annual[y] || 0) + 1;
+      var age = today - dayNumber(e.date);
+      if(age >= 0 && age < 90) recent++;
+    });
+
+    // The old 90-day card estimated 131 archived items as of Dec 18.
+    // Only keep the portion of that window still overlapping the last 90 days.
+    var overlap = Math.max(0, 90 - Math.abs(today - dayNumber("2026-12-18")));
+    var estimated = Math.round(131 * overlap / 90);
+    var years = Object.keys(annual).sort();
+    var peak = years.reduce(function(best, y){ return annual[y] > annual[best] ? y : best; });
+    showCount("st-year", (annual[year] || 0) - (archive[year] || 0), archive[year] || 0);
+    showCount("st-90", recent, estimated, true);
+    showCount("st-peak", annual[peak] - (archive[peak] || 0), archive[peak] || 0);
+    showCount("st-all", entries.length, archiveTotal);
+    $("st-90-label").textContent = estimated ? "Last 90 days (est.)" : "Last 90 days";
+    $("st-peak-label").textContent = "Peak year (" + peak + ")";
+    $("st-all-label").textContent = "All-time total (" + years[0] + "–" + years[years.length-1] + ")";
   }
 
   function renderSummary(){
     var el = $("summaryText");
-    var arch = " Email archive baseline: " + ARCH.total.toLocaleString("en-US") + " materials sent with attachments, 2019–2026 — peak 573 (2025).";
+    var arch = "My email archive contains " + archiveTotal.toLocaleString("en-US") + " materials sent with attachments from 2019 to 2026.";
     if(!entries.length){
-      el.textContent = "Add your first entry below — this summary builds itself from your data." + arch;
+      el.textContent = arch;
       return;
     }
     var years = entries.map(function(e){ return e.date.slice(0,4); });
@@ -323,15 +361,16 @@
     var cats = {}, chans = {};
     entries.forEach(function(e){ cats[e.category]=1; chans[e.channel]=1; });
     var catNames = Object.keys(cats), chanNames = Object.keys(chans);
-    var now = new Date();
-    var thisYear = entries.filter(function(e){ return e.date.slice(0,4) === String(now.getFullYear()); }).length;
     var camps = entries.filter(function(e){ return e.campaign; }).length;
     var pub = entries.filter(function(e){ return e.status === "Published"; }).length;
-    var txt = "Across " + span + " I produced " + entries.length + " marketing materials in finance marketing, " +
-      "spanning " + catNames.length + " types (" + catNames.slice(0,3).join(", ") + (catNames.length>3?" …":"") + ") " +
-      "and " + chanNames.length + " channels. In " + now.getFullYear() + " alone: " + thisYear + " materials. " +
-      "I ran " + camps + " campaign" + (camps===1?"":"s") + " end-to-end and saw " + pub + " pieces through to publication.";
-    el.textContent = txt + arch;
+    var txt = " In " + span + " I logged " + entries.length + " additional " + (entries.length===1?"item":"items") +
+      " across " + catNames.length + (catNames.length===1?" type":" types") + " (" +
+      catNames.slice(0,3).join(", ") + (catNames.length>3?" …":"") + ") and " +
+      chanNames.length + (chanNames.length===1?" channel.":" channels.");
+    if(camps) txt += " I ran " + camps + " campaign" + (camps===1?"":"s") + " end-to-end.";
+    if(pub) txt += " I saw " + pub + (pub===1?" piece":" pieces") + " through to publication.";
+    el.textContent = arch + txt + " My combined total is " + $("st-all").textContent +
+      ", including " + $("st-year").textContent + " this year.";
   }
 
   function statusClass(s){
@@ -658,8 +697,15 @@
     $(id).addEventListener("change", renderList);
   });
 
-  // ---- email archive numbers (2019–2026) ----
-  var ARCH = { year: 522, q90: Math.round(522/4), peak: 573, total: 2441 };
+  // Keep a view-only tab up to date while editing in another tab.
+  window.addEventListener("storage", function(ev){
+    if(ev.key === KEY || ev.key === null){ load(); renderAll(); }
+  });
+  function refreshDate(){
+    if(statsDate !== todayISO()) renderAll();
+  }
+  window.addEventListener("focus", refreshDate);
+  setInterval(refreshDate, 60000);
 
   // ---- read-only view mode ----
   // The public page is view-only. You unlock editing on your own browser once,
