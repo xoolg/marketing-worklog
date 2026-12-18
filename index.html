@@ -2,6 +2,7 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-spUkwR6wrojukjdYBEkkN8dXDMNhNoxaombySb2GvD8='; style-src 'unsafe-inline'; connect-src https://api.github.com; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Marketing Worklog</title>
 <style>
@@ -31,7 +32,14 @@
   header{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:14px;margin-bottom:22px}
   header h1{font-family:var(--display);font-size:34px;font-weight:600;letter-spacing:-.02em}
   header .tagline{color:var(--muted);font-size:14px;margin-top:2px}
-  .header-actions{display:flex;gap:8px}
+  .header-actions{display:flex;gap:8px;flex-wrap:wrap}
+  .publish{margin-bottom:16px;font-size:14px}
+  .publish summary{cursor:pointer;font-weight:600}
+  .publish summary span{font-weight:400;margin-left:10px}
+  .publish p{margin:10px 0;max-width:85ch}
+  .publish a{color:var(--accent)}
+  .publish input{max-width:340px}
+  .publish .row{display:flex;flex-wrap:wrap;gap:8px}
 
   .card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px}
 
@@ -72,7 +80,7 @@
   .form h2{font-family:var(--display);font-size:19px;font-weight:600;margin-bottom:14px}
   .field{margin-bottom:12px}
   .field label{display:block;font-size:12.5px;font-weight:600;color:var(--muted);margin-bottom:5px}
-  input[type=text],input[type=date],select,textarea{
+  input[type=text],input[type=password],input[type=date],select,textarea{
     width:100%;font-family:var(--sans);font-size:14px;color:var(--ink);
     background:var(--surface);border:1px solid var(--line);border-radius:9px;padding:9px 11px;
   }
@@ -127,7 +135,7 @@
   .foot{margin-top:26px;color:var(--muted);font-size:12.5px;text-align:center}
 
   /* read-only view mode: hide the editing workspace */
-  body.readonly .layout,body.readonly .header-actions,body.readonly .foot{display:none}
+  body.readonly .layout,body.readonly .header-actions,body.readonly .foot,body.readonly .publish{display:none}
 
 
 
@@ -162,6 +170,27 @@
     <div class="card stat"><div class="num" id="st-peak">0</div><div class="lbl" id="st-peak-label">Peak year</div><div class="detail" id="st-peak-detail"></div></div>
     <div class="card stat"><div class="num" id="st-all">0</div><div class="lbl" id="st-all-label">All-time total</div><div class="detail" id="st-all-detail"></div></div>
   </section>
+
+  <details class="card publish" id="publishPanel">
+    <summary>Portfolio publishing <span class="hint" id="publishState" role="status">Off · saved in this browser</span></summary>
+    <p>Publish the four About figures to <a href="/" target="_blank" rel="noopener">your portfolio</a>.
+      Only the numbers and year labels go to GitHub. Entry details stay in this browser.</p>
+    <div id="connectPanel">
+      <p>Use the browser with your complete worklog. Publishing replaces the public figures with totals from this browser.</p>
+      <p><a href="https://github.com/settings/personal-access-tokens/new?name=Worklog%20publishing&amp;target_name=xoolg&amp;contents=write" target="_blank" rel="noopener noreferrer">Create a fine-grained GitHub token</a>.
+        Choose <strong>Only select repositories</strong>, select <strong>xoolg/marketing-worklog</strong> only,
+        and give <strong>Contents</strong> read and write access. Leave other optional permissions off.</p>
+      <div class="row">
+        <input type="password" id="publishToken" placeholder="Fine-grained GitHub token" aria-label="Fine-grained GitHub token" autocomplete="off" spellcheck="false">
+        <button class="primary" id="connectPublish">Connect and publish</button>
+      </div>
+      <p class="hint">Worklog keeps the token in memory for this tab only. Reconnect after reloading or closing it. Never share your token.</p>
+    </div>
+    <div id="connectedPanel" hidden>
+      <p>Changes publish automatically while this tab is connected. Switching to View mode disconnects it. GitHub Pages may take a few minutes to update.</p>
+      <button id="stopPublish">Disconnect</button>
+    </div>
+  </details>
 
   <section class="card summary">
     <h2>Your numbers, ready to use</h2>
@@ -285,7 +314,10 @@
     catch(e){ entries = []; }
   }
   function save(){
-    try{ localStorage.setItem(KEY, JSON.stringify(entries)); }catch(e){}
+    try{ localStorage.setItem(KEY, JSON.stringify(entries)); }
+    catch(e){ stopPublishing("Storage full or unavailable. Export CSV to keep your changes."); return; }
+    // Let renderAll finish updating the figures before queuing the new snapshot.
+    queueMicrotask(schedulePublish);
   }
   function esc(s){
     return String(s).replace(/[&<>"']/g, function(c){
@@ -321,7 +353,7 @@
       (archived ? " + " + (estimated ? "≈" : "") + archived.toLocaleString("en-US") + " archived" : "");
   }
 
-  var statsDate;
+  var statsDate, portfolio;
   function renderStats(){
     statsDate = todayISO();
     var year = statsDate.slice(0,4), today = dayNumber(statsDate);
@@ -339,6 +371,14 @@
     var estimated = Math.round(131 * overlap / 90);
     var years = Object.keys(annual).sort();
     var peak = years.reduce(function(best, y){ return annual[y] > annual[best] ? y : best; });
+    portfolio = {
+      total: archiveTotal + entries.length,
+      firstYear: Number(years[0]), lastYear: Number(years[years.length-1]),
+      peak: annual[peak], peakYear: Number(peak),
+      average: Math.round((annual[2022] + annual[2023] + annual[2024]) / 3),
+      growth: Math.round(10 * annual[2025] / annual[2019]) / 10
+    };
+    $("connectPublish").textContent = "Connect and publish " + portfolio.total.toLocaleString("en-US") + " materials";
     showCount("st-year", (annual[year] || 0) - (archive[year] || 0), archive[year] || 0);
     showCount("st-90", recent, estimated, true);
     showCount("st-peak", annual[peak] - (archive[peak] || 0), archive[peak] || 0);
@@ -411,13 +451,13 @@
         '<div class="chips">' +
           '<span class="chip">' + esc(e.category) + '</span>' +
           '<span class="chip">' + esc(e.channel) + '</span>' +
-          '<span class="chip ' + statusClass(e.status) + '">' + esc(e.status) + '</span>' +
+          '<span class="chip ' + esc(statusClass(e.status)) + '">' + esc(e.status) + '</span>' +
           (e.campaign ? '<span class="chip campaign">Campaign</span>' : '') +
         '</div>' +
         (e.notes ? '<div class="notes">' + esc(e.notes) + '</div>' : '') +
         '<div class="actions">' +
-          '<button class="small" data-edit="' + e.id + '">Edit</button>' +
-          '<button class="small danger" data-del="' + e.id + '">Delete</button>' +
+          '<button class="small" data-edit="' + esc(e.id) + '">Edit</button>' +
+          '<button class="small danger" data-del="' + esc(e.id) + '">Delete</button>' +
         '</div>' +
       '</div>';
     }).join("");
@@ -671,6 +711,7 @@
 
   // examples
   function loadExamples(){
+    if(publisher){ $("publishPanel").open = true; $("publishState").textContent = "Disconnect before loading examples."; return; }
     var now = new Date();
     function d(monthsAgo, day){
       var dt = new Date(now.getFullYear(), now.getMonth()-monthsAgo, Math.min(day,28));
@@ -699,13 +740,124 @@
 
   // Keep a view-only tab up to date while editing in another tab.
   window.addEventListener("storage", function(ev){
-    if(ev.key === KEY || ev.key === null){ load(); renderAll(); }
+    if(ev.key === KEY || ev.key === null){
+      if(publisher) stopPublishing("Worklog changed in another tab. Review your totals and reconnect.");
+      load(); renderAll();
+    }
   });
   function refreshDate(){
     if(statsDate !== todayISO()) renderAll();
   }
   window.addEventListener("focus", refreshDate);
   setInterval(refreshDate, 60000);
+
+  // Publish only the fixed, numeric portfolio fields. No token is stored on disk.
+  var publisher = null;
+  var statsURL = "https://api.github.com/repos/xoolg/marketing-worklog/contents/portfolio-stats.json";
+  function stopPublishing(message){
+    if(publisher){
+      clearTimeout(publisher.timer);
+      publisher.controller.abort();
+      publisher = null;
+    }
+    $("publishToken").value = "";
+    $("connectPanel").hidden = false;
+    $("connectedPanel").hidden = true;
+    $("publishState").textContent = message || "Off · saved in this browser";
+    if(message) $("publishPanel").open = true;
+  }
+
+  async function githubStats(session, update){
+    var response = await fetch(statsURL, {
+      method: update ? "PUT" : "GET",
+      cache: "no-store", credentials: "omit", redirect: "error", referrerPolicy: "no-referrer",
+      signal: session.controller.signal,
+      headers: {
+        "Accept":"application/vnd.github+json",
+        "Content-Type":"application/json",
+        "Authorization":"Bearer " + session.token
+      },
+      body: update ? JSON.stringify(update) : undefined
+    });
+    if(!response.ok){
+      if(response.status === 409 || response.status === 422) throw Error("The public file changed. Check your totals and reconnect.");
+      if([401,403,404].includes(response.status)) throw Error("Check token expiry and Contents access to marketing-worklog, then reconnect.");
+      throw Error("GitHub returned " + response.status + ". Reconnect to retry.");
+    }
+    return response.json();
+  }
+
+  function schedulePublish(){
+    var session = publisher;
+    if(!session || session.busy) return;
+    clearTimeout(session.timer);
+    $("publishState").textContent = "Waiting to publish…";
+    session.timer = setTimeout(function(){ publish(session); }, 1000);
+  }
+
+  async function publish(session){
+    if(publisher !== session || session.busy) return;
+    session.timer = null;
+    session.busy = true;
+    $("publishState").textContent = "Checking GitHub…";
+    try{
+      if(!session.sha){
+        var file = await githubStats(session);
+        if(session !== publisher) return;
+        session.sha = file.sha;
+        session.last = JSON.parse(atob(file.content));
+        if(!session.sha || !Number.isSafeInteger(session.last.revision)) throw Error("Check the public statistics file.");
+        if(session.last.total > portfolio.total &&
+           !window.confirm("The portfolio currently shows " + session.last.total + " materials. Replace it with " +
+                           portfolio.total + " from this browser?")){
+          stopPublishing("Cancelled. Public figures unchanged.");
+          return;
+        }
+      }
+      var snapshot = portfolio;
+      if(!Object.keys(snapshot).every(function(k){ return Number.isFinite(snapshot[k]); })) throw Error("Check the dates in your worklog.");
+      if(Object.keys(snapshot).some(function(k){ return session.last[k] !== snapshot[k]; })){
+        var next = Object.assign({}, snapshot, {revision: session.last.revision + 1});
+        $("publishState").textContent = "Publishing to GitHub…";
+        var saved = await githubStats(session, {
+          branch: "main", sha: session.sha, message: "Refresh public portfolio figures",
+          content: btoa(JSON.stringify(next, null, 2) + "\n")
+        });
+        if(session !== publisher) return;
+        session.sha = saved.content.sha;
+        session.last = next;
+      }
+      try{ localStorage.setItem("worklog.portfolio.v1", JSON.stringify(session.last)); }catch(e){}
+      $("publishState").textContent = "Auto-publish on · " + snapshot.total.toLocaleString("en-US") + " materials on GitHub";
+      session.busy = false;
+      if(snapshot !== portfolio) schedulePublish();
+    }catch(error){
+      if(session === publisher) stopPublishing("Publishing paused. " +
+        (error instanceof TypeError ? "Check your connection and reconnect." : error.message));
+    }
+  }
+
+  $("connectPublish").addEventListener("click", function(){
+    if(publisher || window.top !== window.self || document.body.classList.contains("readonly")) return;
+    var token = $("publishToken").value.trim();
+    $("publishToken").value = "";
+    if(!/^github_pat_[A-Za-z0-9_]+$/.test(token)){
+      stopPublishing("Enter a fine-grained GitHub token.");
+      return;
+    }
+    publisher = {token:token, controller:new AbortController()};
+    $("connectPanel").hidden = true;
+    $("connectedPanel").hidden = false;
+    publish(publisher);
+  });
+  $("stopPublish").addEventListener("click", function(){ stopPublishing(); });
+  window.addEventListener("pagehide", function(){ stopPublishing(); });
+  window.addEventListener("beforeunload", function(ev){
+    if(publisher && (publisher.busy || publisher.timer)){
+      ev.preventDefault();
+      ev.returnValue = true;
+    }
+  });
 
   // ---- read-only view mode ----
   // The public page is view-only. You unlock editing on your own browser once,
@@ -718,6 +870,12 @@
   document.body.classList.toggle("readonly", readOnly);
 
   $("btnView").addEventListener("click", function(){
+    if(publisher && (publisher.timer || publisher.busy)){
+      $("publishPanel").open = true;
+      $("publishState").textContent = "Finish publishing before switching to view mode.";
+      return;
+    }
+    stopPublishing();
     try{ localStorage.removeItem("worklog.editor"); }catch(e){}
     document.body.classList.add("readonly");
   });
